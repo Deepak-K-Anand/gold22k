@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>22K Gold Rate</title>
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{color-scheme:light dark;--bg:#f7f6f2;--card:#fff;--ink:#14140f;--mute:#65645c;--line:#e6e4dc;
+        --gold:#9a6700;--up:#b3261e;--down:#1a7431}
+  @media (prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#f4f3ee;--mute:#a5a49c;
+        --line:#2e2e2b;--gold:#c98500;--up:#ff8a80;--down:#6fce86}}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;
+       padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+  main{max-width:560px;margin:0 auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+  h1{font-size:20px} h2{font-size:15px;margin:20px 0 8px}
+  .seg{display:flex;gap:4px}
+  button{font:inherit;font-size:14px;min-height:40px;min-width:48px;padding:0 10px;border-radius:20px;
+         border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .big{font-size:40px;font-weight:700;letter-spacing:-.02em}
+  .mute{color:var(--mute);font-size:14px}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--mute)}
+  #warn{display:none;border-color:var(--gold);font-size:14px}
+  #chart{position:relative;touch-action:pan-y;margin:12px 0 8px}
+  svg{display:block;width:100%;height:180px}
+  svg text{fill:var(--mute);font-size:11px}
+  #tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);
+       font-size:13px;padding:4px 8px;border-radius:8px;white-space:nowrap;display:none}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-weight:600}
+  .stats span{display:block;font-weight:400}
+  label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  input[type=date]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
+                   border-radius:10px;padding:8px;min-height:40px}
+  #picked{margin-top:10px} #picked:empty{display:none}
+  .month{position:sticky;top:0;background:var(--bg);padding:10px 4px 6px;font-weight:600;font-size:14px}
+  ul{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  li{display:grid;grid-template-columns:1fr auto 84px;gap:8px;padding:12px 14px;border-top:1px solid var(--line);
+     font-variant-numeric:tabular-nums}
+  li:first-child{border-top:0}
+  li b{text-align:right} li span:last-child{text-align:right;font-size:14px}
+  footer{margin-top:20px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>22K Gold</h1>
+    <span class="mute">₹ per 1 g</span>
+  </header>
+
+  <div class="card" id="warn" role="status"></div>
+
+  <section class="card" aria-live="polite">
+    <div class="mute" id="when">Loading…</div>
+    <div class="big" id="price">—</div>
+    <div id="delta"></div>
+  </section>
+
+  <section class="card">
+    <div class="seg" id="ranges" aria-label="Chart range">
+      <button data-n="7">7D</button><button data-n="30">1M</button><button data-n="90">3M</button>
+      <button data-n="365">1Y</button><button data-n="0">All</button>
+    </div>
+    <div id="chart"><svg role="img" aria-label="22K gold price over the selected range"></svg><div id="tip"></div></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <label>Rate on a date <input type="date" id="date"></label>
+    <div id="picked" aria-live="polite"></div>
+  </section>
+
+  <h2>Every day</h2>
+  <div id="list"></div>
+
+  <footer>India-level IBJA rate, taken from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let rows = [], span = 30;
+
+const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
+const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
+  new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', {timeZone:'UTC', ...o});
+
+// Change from the previous day, as [css class, text]
+function change(i) {
+  if (i === 0) return ['flat', '—'];
+  const d = rows[i].price - rows[i-1].price;
+  if (!d) return ['flat', 'No change'];
+  return d > 0 ? ['up', '▲ ' + inr(d)] : ['down', '▼ ' + inr(-d)];
+}
+
+function render() {
+  document.querySelectorAll('#ranges button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === span));
+  if (!rows.length) return;
+  const i = rows.length - 1, last = rows[i], [cls, txt] = change(i);
+  $('when').textContent = day(last.date);
+  $('price').textContent = inr(last.price);
+  const pct = i ? Math.abs((last.price / rows[i-1].price - 1) * 100).toFixed(2) : 0;
+  $('delta').innerHTML = `<span class="${cls}">${txt}${cls === 'flat' ? '' : ` (${pct}%)`}</span> <span class="mute">vs previous day</span>`;
+  drawChart(); drawList(); drawPicked();
+}
+
+function drawChart() {
+  const data = span ? rows.slice(-span) : rows;
+  const svg = document.querySelector('svg'), tip = $('tip');
+  const W = $('chart').clientWidth, H = 180, L = 52, R = 4, T = 26, B = 20;
+  const vals = data.map(r => r.price), lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * .08 || hi * .01;
+  const x = k => L + (data.length > 1 ? k / (data.length - 1) : .5) * (W - L - R);
+  const y = v => T + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
+  const grid = [hi, (hi + lo) / 2, lo].map(v =>
+    `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="0" y="${y(v) + 4}">${inr(v)}</text>`).join('');
+  const path = vals.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = grid +
+    `<path d="${path}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>` +
+    `<text x="${L}" y="${H - 4}">${day(data[0].date)}</text>` +
+    `<text x="${W}" y="${H - 4}" text-anchor="end">${day(data.at(-1).date)}</text>` +
+    `<line id="cross" y1="${T - 8}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/>` +
+    `<circle id="dot" r="4.5" fill="var(--gold)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>`;
+
+  const show = e => {
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    const k = Math.max(0, Math.min(data.length - 1, Math.round((px - L) / (W - L - R) * (data.length - 1))));
+    for (const [id, a] of [['cross', {x1: x(k), x2: x(k)}], ['dot', {cx: x(k), cy: y(vals[k])}]]) {
+      for (const n in a) $(id).setAttribute(n, a[n]);
+      $(id).setAttribute('visibility', 'visible');
+    }
+    tip.textContent = `${day(data[k].date)} · ${inr(vals[k])}`;
+    tip.style.display = 'block';
+    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, x(k) - tip.offsetWidth / 2)) + 'px';
+  };
+  svg.onpointerdown = svg.onpointermove = show;
+  svg.onpointerleave = e => { if (e.pointerType === 'mouse') { tip.style.display = 'none'; $('cross').setAttribute('visibility','hidden'); $('dot').setAttribute('visibility','hidden'); } };
+  tip.style.display = 'none';
+
+  const diff = vals.at(-1) - vals[0];
+  $('stats').innerHTML =
+    `<div><span class="mute">Low</span>${inr(lo)}</div><div><span class="mute">High</span>${inr(hi)}</div>` +
+    `<div><span class="mute">Change</span><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${inr(Math.abs(diff))}</b></div>`;
+}
+
+function drawList() {
+  let html = '', month = '';
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i], m = day(r.date, {month:'long', year:'numeric'}), [cls, txt] = change(i);
+    if (m !== month) { html += `${month ? '</ul></div>' : ''}<div><div class="month">${m}</div><ul>`; month = m; }
+    html += `<li><span>${day(r.date, {weekday:'short', day:'numeric', month:'short'})}</span><b>${inr(r.price)}</b><span class="${cls}">${cls === 'flat' ? '—' : txt}</span></li>`;
+  }
+  $('list').innerHTML = html + '</ul></div>';
+}
+
+function drawPicked() {
+  const v = $('date').value;
+  if (!v) return $('picked').textContent = '';
+  const i = rows.findIndex(r => r.date === v);
+  if (i < 0) return $('picked').textContent = 'No rate saved for that date.';
+  const [cls, txt] = change(i);
+  $('picked').innerHTML = `<b>${inr(rows[i].price)}</b> · <span class="${cls}">${txt}</span>`;
+}
+
+async function load() {
+  try {
+    const res = await fetch('data/rates.json', {cache: 'no-cache'});
+    if (!res.ok) throw new Error(res.status);
+    rows = (await res.json()).data.filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.price));
+    $('date').min = rows[0].date; $('date').max = rows.at(-1).date;
+    const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
+    const age = (Date.parse(today) - Date.parse(rows.at(-1).date)) / 864e5;
+    $('warn').style.display = age > 1 ? 'block' : 'none';
+    $('warn').textContent = `Last saved rate is ${age} days old. Check your connection or the update job.`;
+    render();
+  } catch {
+    if (!rows.length) $('when').textContent = 'Could not load rates. Connect once, then it works offline.';
+  }
+}
+
+$('ranges').onclick = e => { if ('n' in e.target.dataset) { span = +e.target.dataset.n; render(); } };
+$('date').onchange = drawPicked;
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width && rows.length) { width = innerWidth; drawChart(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+render(); load();
+</script>
+</body>
+</html>
