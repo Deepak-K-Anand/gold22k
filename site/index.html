@@ -28,7 +28,7 @@
   .big{font-size:40px;font-weight:700;letter-spacing:-.02em}
   .mute{color:var(--mute);font-size:14px}
   .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--mute)}
-  #warn{display:none;border-color:var(--gold);font-size:14px}
+  #warn{display:none;background:var(--gold);border-color:var(--gold);color:var(--bg);font-weight:600}
   #chart{position:relative;touch-action:pan-y;margin:12px 0 8px}
   svg{display:block;width:100%;height:180px}
   svg text{fill:var(--mute);font-size:11px}
@@ -151,15 +151,24 @@ function drawList() {
   $('list').innerHTML = html + '</ul></div>';
 }
 
+// Say so when the rate on screen may not be a fresh one for today (IST)
+function showBanner() {
+  const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
+  const i = rows.length - 1, last = rows[i], weekday = new Date(today + 'T00:00:00Z').getUTCDay();
+  let msg = '';
+  if (weekday === 0 || weekday === 6) msg = 'Weekend: IBJA publishes no new rate today. This is an earlier rate.';
+  else if (last.date < today) msg = `Today's rate isn't in yet. Showing ${day(last.date)}.`;
+  else if (i && last.price === rows[i-1].price) msg = `Same rate as ${day(rows[i-1].date)}. It may be a holiday, or today's rate isn't out yet.`;
+  $('warn').textContent = msg;
+  $('warn').style.display = msg ? 'block' : 'none';
+}
+
 async function load() {
   try {
     const res = await fetch('data/rates.json', {cache: 'no-cache'});
     if (!res.ok) throw new Error(res.status);
     rows = (await res.json()).data.filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.price));
-    const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
-    const age = (Date.parse(today) - Date.parse(rows.at(-1).date)) / 864e5;
-    $('warn').style.display = age > 1 ? 'block' : 'none';
-    $('warn').textContent = `Last saved rate is ${age} days old. Check your connection or the update job.`;
+    showBanner();
     render();
   } catch {
     if (!rows.length) $('when').textContent = 'Could not load rates. Connect once, then it works offline.';
