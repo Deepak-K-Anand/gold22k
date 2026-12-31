@@ -65,20 +65,10 @@
   </section>
 
   <section class="card">
-    <div class="seg" id="ranges" aria-label="Chart range">
-      <button data-n="7">7D</button><button data-n="30">1M</button><button data-n="90">3M</button>
-      <button data-n="365">1Y</button><button data-n="0">All</button>
-    </div>
-    <div id="chart"><svg role="img" aria-label="22K gold price over the selected range"></svg><div id="tip"></div></div>
+    <div id="chart"><svg role="img" aria-label="22K gold price this month"></svg><div id="tip"></div></div>
     <div class="stats" id="stats"></div>
   </section>
 
-  <section class="card">
-    <label>Rate on a date <input type="date" id="date"></label>
-    <div id="picked" aria-live="polite"></div>
-  </section>
-
-  <h2>Every day</h2>
   <div id="list"></div>
 
   <footer>India-level IBJA rate, taken from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
@@ -86,7 +76,9 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let rows = [], span = 30;
+let rows = [];
+// Index of the first saved day in the latest month
+const monthStart = () => rows.findIndex(r => r.date.startsWith(rows.at(-1).date.slice(0, 7)));
 
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
@@ -101,18 +93,17 @@ function change(i) {
 }
 
 function render() {
-  document.querySelectorAll('#ranges button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === span));
   if (!rows.length) return;
   const i = rows.length - 1, last = rows[i], [cls, txt] = change(i);
   $('when').textContent = day(last.date);
   $('price').textContent = inr(last.price);
   const pct = i ? Math.abs((last.price / rows[i-1].price - 1) * 100).toFixed(2) : 0;
   $('delta').innerHTML = `<span class="${cls}">${txt}${cls === 'flat' ? '' : ` (${pct}%)`}</span> <span class="mute">vs previous day</span>`;
-  drawChart(); drawList(); drawPicked();
+  drawChart(); drawList();
 }
 
 function drawChart() {
-  const data = span ? rows.slice(-span) : rows;
+  const data = rows.slice(monthStart());
   const svg = document.querySelector('svg'), tip = $('tip');
   const W = $('chart').clientWidth, H = 180, L = 52, R = 4, T = 26, B = 20;
   const vals = data.map(r => r.price), lo = Math.min(...vals), hi = Math.max(...vals);
@@ -128,7 +119,8 @@ function drawChart() {
     `<text x="${L}" y="${H - 4}">${day(data[0].date)}</text>` +
     `<text x="${W}" y="${H - 4}" text-anchor="end">${day(data.at(-1).date)}</text>` +
     `<line id="cross" y1="${T - 8}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/>` +
-    `<circle id="dot" r="4.5" fill="var(--gold)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>`;
+    `<circle id="dot" r="4.5" fill="var(--gold)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>` +
+    (data.length === 1 ? `<circle cx="${x(0)}" cy="${y(vals[0])}" r="4.5" fill="var(--gold)"/>` : '');
 
   const show = e => {
     const px = e.clientX - svg.getBoundingClientRect().left;
@@ -153,7 +145,7 @@ function drawChart() {
 
 function drawList() {
   let html = '', month = '';
-  for (let i = rows.length - 1; i >= 0; i--) {
+  for (let i = rows.length - 1, first = monthStart(); i >= first; i--) {
     const r = rows[i], m = day(r.date, {month:'long', year:'numeric'}), [cls, txt] = change(i);
     if (m !== month) { html += `${month ? '</ul></div>' : ''}<div><div class="month">${m}</div><ul>`; month = m; }
     html += `<li><span>${day(r.date, {weekday:'short', day:'numeric', month:'short'})}</span><b>${inr(r.price)}</b><span class="${cls}">${cls === 'flat' ? '—' : txt}</span></li>`;
@@ -161,21 +153,11 @@ function drawList() {
   $('list').innerHTML = html + '</ul></div>';
 }
 
-function drawPicked() {
-  const v = $('date').value;
-  if (!v) return $('picked').textContent = '';
-  const i = rows.findIndex(r => r.date === v);
-  if (i < 0) return $('picked').textContent = 'No rate saved for that date.';
-  const [cls, txt] = change(i);
-  $('picked').innerHTML = `<b>${inr(rows[i].price)}</b> · <span class="${cls}">${txt}</span>`;
-}
-
 async function load() {
   try {
     const res = await fetch('data/rates.json', {cache: 'no-cache'});
     if (!res.ok) throw new Error(res.status);
     rows = (await res.json()).data.filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.price));
-    $('date').min = rows[0].date; $('date').max = rows.at(-1).date;
     const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
     const age = (Date.parse(today) - Date.parse(rows.at(-1).date)) / 864e5;
     $('warn').style.display = age > 1 ? 'block' : 'none';
@@ -186,8 +168,6 @@ async function load() {
   }
 }
 
-$('ranges').onclick = e => { if ('n' in e.target.dataset) { span = +e.target.dataset.n; render(); } };
-$('date').onchange = drawPicked;
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width && rows.length) { width = innerWidth; drawChart(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
