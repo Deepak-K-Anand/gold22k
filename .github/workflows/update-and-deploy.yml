@@ -1,0 +1,50 @@
+name: Update rates and deploy
+
+on:
+  schedule:
+    - cron: "17 7,13 * * *"   # 12:47 and 18:47 IST
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch 22K rates
+        id: fetch
+        continue-on-error: true   # still deploy the last good data
+        run: python3 scripts/fetch_rates.py
+
+      - name: Commit new data
+        if: steps.fetch.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/rates.json
+          git diff --cached --quiet || { git commit -m "data: update 22K rates" && git push; }
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Fail the run if the fetch failed
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1
