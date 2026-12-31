@@ -34,7 +34,7 @@
   svg text{fill:var(--mute);font-size:11px}
   #tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);
        font-size:13px;padding:4px 8px;border-radius:8px;white-space:nowrap;display:none}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px;font-weight:600}
   .stats span{display:block;font-weight:400}
   label{display:flex;justify-content:space-between;align-items:center;gap:12px}
   input[type=date]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
@@ -137,10 +137,8 @@ function drawChart() {
   svg.onpointerleave = e => { if (e.pointerType === 'mouse') { tip.style.display = 'none'; $('cross').setAttribute('visibility','hidden'); $('dot').setAttribute('visibility','hidden'); } };
   tip.style.display = 'none';
 
-  const diff = vals.at(-1) - vals[0];
   $('stats').innerHTML =
-    `<div><span class="mute">Low</span>${inr(lo)}</div><div><span class="mute">High</span>${inr(hi)}</div>` +
-    `<div><span class="mute">Change</span><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${inr(Math.abs(diff))}</b></div>`;
+    `<div><span class="mute">Low</span>${inr(lo)}</div><div><span class="mute">High</span>${inr(hi)}</div>`;
 }
 
 function drawList() {
