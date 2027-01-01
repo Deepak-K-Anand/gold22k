@@ -116,7 +116,7 @@ const DAYS = 10;
 const firstShown = () => Math.max(0, rows.length - DAYS);
 // Chart ranges, as days before the latest saved date
 const RANGES = {'7D':7, '15D':15, '30D':30, '3M':90, '6M':180, '1Y':365, 'All':Infinity};
-let range = '3M';
+let range = '7D';
 
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
