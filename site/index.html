@@ -53,9 +53,8 @@
   table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
   th{font-weight:400;color:var(--mute)}
   details{margin-top:24px} summary{margin-bottom:4px}
-  th,td{text-align:right;padding:0}
+  th,td{text-align:left;padding:0}
   th{padding-bottom:12px}
-  th:first-child,td:first-child{text-align:left}
   tbody tr:first-child td{border-top:1px solid var(--line);padding-top:16px;font-size:15px}
   tbody tr:first-child td:first-child{font-weight:600}
   th+th,td+td{padding-left:10px}
@@ -189,7 +188,7 @@ function drawList() {
   $('list').innerHTML = html + '</ul></div>';
 }
 
-// First and last rate, low and high of each of the latest 6 months, newest first
+// First and last rate, low and high of each of the latest 3 months, newest first
 function drawMonths() {
   const months = new Map();
   for (const r of rows) {
@@ -198,7 +197,7 @@ function drawMonths() {
     months.get(key).push(r);
   }
   const short = iso => day(iso, {day:'numeric', month:'short'});
-  const body = [...months.values()].slice(-6).reverse().map(m => {
+  const body = [...months.values()].slice(-3).reverse().map(m => {
     // On a tie, the latest date wins
     const lo = m.reduce((a, r) => r.price <= a.price ? r : a), hi = m.reduce((a, r) => r.price >= a.price ? r : a);
     const [cls, pct] = trendOf(m[0].price, m.at(-1).price);
