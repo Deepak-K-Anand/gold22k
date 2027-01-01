@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="initial-scale=1, viewport-fit=cover">
 <title>22K Gold Rate</title>
 <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
@@ -96,7 +96,7 @@
     <div class="card" id="months"></div>
   </details>
 
-  <footer>India-level rate from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
+  <footer>India-level rate from Groww. Excludes GST and making charges. Jeweller and city prices differ.<div id="sizes"></div></footer>
 </main>
 
 <script>
@@ -238,6 +238,14 @@ $('ranges').onclick = e => {
   range = b.dataset.range;
   if (rows.length) drawChart();
 };
+
+// If the page is still wider than the screen, show the sizes so a screenshot tells us why
+function checkWidth() {
+  const v = window.visualViewport, page = document.documentElement.scrollWidth;
+  $('sizes').textContent = v && page > v.width + 1
+    ? `Too wide: page ${page}, screen ${Math.round(v.width)}, device ${screen.width}, zoom ${v.scale.toFixed(2)}, ratio ${devicePixelRatio}` : '';
+}
+addEventListener('load', () => setTimeout(checkWidth, 1000));
 
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width && rows.length) { width = innerWidth; drawChart(); } });
