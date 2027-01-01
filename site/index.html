@@ -41,10 +41,12 @@
   #ranges button{flex:1;min-width:0;padding:0}
   #ranges button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
   label{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  input[type=date]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
+  label+label{margin-top:8px}
+  input[type=number]{width:9em}
+  input[type=date],input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
                    border-radius:10px;padding:8px;min-height:40px}
   #picked{margin-top:10px} #picked:empty{display:none}
-  #picked b{display:block;font-size:24px}
+  #picked b{display:block;font-size:24px} #picked span{display:block}
   .month{position:sticky;top:0;background:var(--bg);padding:10px 4px 6px;font-weight:600;font-size:14px}
   ul{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:14px}
   li{display:grid;grid-template-columns:1fr auto 84px;gap:8px;padding:12px 14px;border-top:1px solid var(--line);
@@ -83,6 +85,7 @@
 
   <section class="card">
     <label>Compare with <input type="date" id="date" value="2026-12-29"></label>
+    <label>Grams <input type="number" id="grams" value="50" min="0" step="any" inputmode="decimal"></label>
     <div id="picked" aria-live="polite"></div>
   </section>
 
@@ -147,7 +150,7 @@ function trendOf(from, to) {
   return to > from ? ['up', '▲ ' + pct] : ['down', '▼ ' + pct];
 }
 
-// Rupee difference between the latest rate and the rate on the chosen day
+// What the chosen weight cost on the chosen day against what it costs at the latest rate
 function drawPicked() {
   const input = $('date'), out = $('picked'), first = rows[0], last = rows.at(-1);
   input.min = first.date;
@@ -157,9 +160,15 @@ function drawPicked() {
     out.textContent = input.value ? `No rate for that date. Pick one from ${day(first.date)} to ${day(last.date)}.` : '';
     return;
   }
-  const [cls, txt] = move(last.price - r.price), pct = Math.abs((last.price / r.price - 1) * 100).toFixed(2);
+  const g = Number($('grams').value);
+  if (!(g > 0)) {
+    out.textContent = 'Enter the number of grams.';
+    return;
+  }
+  const [cls, txt] = move((last.price - r.price) * g), pct = Math.abs((last.price / r.price - 1) * 100).toFixed(2);
   out.innerHTML = `<b class="${cls}">${txt}${cls === 'flat' ? '' : ` (${pct}%)`}</b>` +
-    `<span class="mute">${inr(r.price)} on ${day(r.date)} → ${inr(last.price)} on ${day(last.date)}</span>`;
+    `<span class="mute">${g} g: ${inr(r.price * g)} on ${day(r.date)} → ${inr(last.price * g)} on ${day(last.date)}</span>` +
+    `<span class="mute">Per gram: ${inr(r.price)} → ${inr(last.price)}</span>`;
 }
 
 function drawChart() {
@@ -271,7 +280,7 @@ async function load() {
   }
 }
 
-$('date').oninput = () => { if (rows.length) drawPicked(); };
+$('date').oninput = $('grams').oninput = () => { if (rows.length) drawPicked(); };
 
 $('ranges').onclick = e => {
   const b = e.target.closest('button');
