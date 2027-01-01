@@ -46,6 +46,7 @@
      font-variant-numeric:tabular-nums}
   li:first-child{border-top:0}
   li b{text-align:right} li span:last-child{text-align:right;font-size:14px}
+  #months ul{margin-top:8px}
   footer{margin-top:20px;font-size:13px;color:var(--mute)}
 </style>
 </head>
@@ -71,6 +72,8 @@
 
   <div id="list"></div>
 
+  <section id="months"></section>
+
   <footer>India-level rate from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
 </main>
 
@@ -85,13 +88,13 @@ const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
   new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', {timeZone:'UTC', ...o});
 
-// Change from the previous day, as [css class, text]
-function change(i) {
-  if (i === 0) return ['flat', '—'];
-  const d = rows[i].price - rows[i-1].price;
+// A price difference, as [css class, text]
+function move(d) {
   if (!d) return ['flat', 'No change'];
   return d > 0 ? ['up', '▲ ' + inr(d)] : ['down', '▼ ' + inr(-d)];
 }
+// Change from the previous day
+const change = i => i === 0 ? ['flat', '—'] : move(rows[i].price - rows[i-1].price);
 
 function render() {
   if (!rows.length) return;
@@ -100,7 +103,7 @@ function render() {
   $('price').textContent = inr(last.price);
   const pct = i ? Math.abs((last.price / rows[i-1].price - 1) * 100).toFixed(2) : 0;
   $('delta').innerHTML = `<span class="${cls}">${txt}${cls === 'flat' ? '' : ` (${pct}%)`}</span> <span class="mute">vs previous day</span>`;
-  drawChart(); drawList();
+  drawChart(); drawList(); drawMonths();
 }
 
 function drawChart() {
@@ -150,6 +153,20 @@ function drawList() {
     html += `<li><span>${day(r.date, {weekday:'short', day:'numeric', month:'short'})}</span><b>${inr(r.price)}</b><span class="${cls}">${cls === 'flat' ? '—' : txt}</span></li>`;
   }
   $('list').innerHTML = html + '</ul></div>';
+}
+
+// Last saved rate of each month against that of the month before, for the latest 12 months
+function drawMonths() {
+  const ends = [...new Map(rows.map(r => [r.date.slice(0, 7), r])).values()];
+  const items = ends.map((r, k) => {
+    const prev = ends[k-1], [cls, txt] = prev ? move(r.price - prev.price) : ['flat', '—'];
+    const pct = prev && cls !== 'flat' ? `<br><small>${Math.abs((r.price / prev.price - 1) * 100).toFixed(2)}%</small>` : '';
+    // The latest month is unfinished unless its last saved day is the month's last day
+    const open = k === ends.length - 1 && new Date(Date.parse(r.date) + 864e5).getUTCDate() !== 1;
+    return `<li><span>${day(r.date, {month:'short', year:'numeric'})}${open ? ' <small class="mute">so far</small>' : ''}</span><b>${inr(r.price)}</b><span class="${cls}">${txt}${pct}</span></li>`;
+  });
+  $('months').innerHTML = '<h2>Monthly Movements</h2><div class="mute">Month-end rate and change from the month before</div>' +
+    `<ul>${items.slice(-12).reverse().join('')}</ul>`;
 }
 
 // Say so when the rate on screen may not be a fresh one for today (IST)
