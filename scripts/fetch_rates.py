@@ -45,7 +45,7 @@ def main():
     payload = {
         "purity": "22K",
         "unit": "INR per gram",
-        "source": "IBJA, via groww.in",
+        "source": "groww.in",
         "data": [{"date": d, "price": history[d]} for d in sorted(history)],
     }
     tmp = OUT.with_suffix(".tmp")

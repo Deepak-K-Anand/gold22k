@@ -65,20 +65,21 @@
   </section>
 
   <section class="card">
-    <div id="chart"><svg role="img" aria-label="22K gold price this month"></svg><div id="tip"></div></div>
+    <div id="chart"><svg role="img" aria-label="22K gold price, last 10 days"></svg><div id="tip"></div></div>
     <div class="stats" id="stats"></div>
   </section>
 
   <div id="list"></div>
 
-  <footer>India-level IBJA rate, taken from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
+  <footer>India-level rate from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 let rows = [];
-// Index of the first saved day in the latest month
-const monthStart = () => rows.findIndex(r => r.date.startsWith(rows.at(-1).date.slice(0, 7)));
+// The chart and list show the latest DAYS saved days
+const DAYS = 10;
+const firstShown = () => Math.max(0, rows.length - DAYS);
 
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
@@ -103,7 +104,7 @@ function render() {
 }
 
 function drawChart() {
-  const data = rows.slice(monthStart());
+  const data = rows.slice(firstShown());
   const svg = document.querySelector('svg'), tip = $('tip');
   const W = $('chart').clientWidth, H = 180, L = 52, R = 4, T = 26, B = 20;
   const vals = data.map(r => r.price), lo = Math.min(...vals), hi = Math.max(...vals);
@@ -143,7 +144,7 @@ function drawChart() {
 
 function drawList() {
   let html = '', month = '';
-  for (let i = rows.length - 1, first = monthStart(); i >= first; i--) {
+  for (let i = rows.length - 1, first = firstShown(); i >= first; i--) {
     const r = rows[i], m = day(r.date, {month:'long', year:'numeric'}), [cls, txt] = change(i);
     if (m !== month) { html += `${month ? '</ul></div>' : ''}<div><div class="month">${m}</div><ul>`; month = m; }
     html += `<li><span>${day(r.date, {weekday:'short', day:'numeric', month:'short'})}</span><b>${inr(r.price)}</b><span class="${cls}">${cls === 'flat' ? '—' : txt}</span></li>`;
@@ -154,10 +155,9 @@ function drawList() {
 // Say so when the rate on screen may not be a fresh one for today (IST)
 function showBanner() {
   const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
-  const i = rows.length - 1, last = rows[i], weekday = new Date(today + 'T00:00:00Z').getUTCDay();
+  const i = rows.length - 1, last = rows[i];
   let msg = '';
-  if (weekday === 0 || weekday === 6) msg = 'Weekend: IBJA publishes no new rate today. This is an earlier rate.';
-  else if (last.date < today) msg = `Today's rate isn't in yet. Showing ${day(last.date)}.`;
+  if (last.date < today) msg = `Today's rate isn't in yet. Showing ${day(last.date)}.`;
   else if (i && last.price === rows[i-1].price) msg = `Same rate as ${day(rows[i-1].date)}. It may be a holiday, or today's rate isn't out yet.`;
   $('warn').textContent = msg;
   $('warn').style.display = msg ? 'block' : 'none';
