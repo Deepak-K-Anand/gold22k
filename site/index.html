@@ -34,8 +34,11 @@
   svg text{fill:var(--mute);font-size:11px}
   #tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);
        font-size:13px;padding:4px 8px;border-radius:8px;white-space:nowrap;display:none}
-  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px;font-weight:600}
-  .stats span{display:block;font-weight:400}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+  .stats{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+  #ranges{margin-top:12px}
+  #ranges button{flex:1;min-width:0;padding:0}
+  #ranges button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
   label{display:flex;justify-content:space-between;align-items:center;gap:12px}
   input[type=date]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
                    border-radius:10px;padding:8px;min-height:40px}
@@ -46,7 +49,13 @@
      font-variant-numeric:tabular-nums}
   li:first-child{border-top:0}
   li b{text-align:right} li span:last-child{text-align:right;font-size:14px}
-  #months ul{margin-top:8px}
+  summary{font-weight:600;font-size:15px;padding:8px 0;cursor:pointer}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  th{font-weight:400;color:var(--mute)}
+  th,td{text-align:right;padding:8px 0 0}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr:first-child td{border-top:1px solid var(--line)}
+  td.range{text-align:left;white-space:normal;color:var(--mute);font-size:13px;padding:4px 0 8px}
   footer{margin-top:20px;font-size:13px;color:var(--mute)}
 </style>
 </head>
@@ -66,13 +75,21 @@
   </section>
 
   <section class="card">
-    <div id="chart"><svg role="img" aria-label="22K gold price, last 10 days"></svg><div id="tip"></div></div>
+    <div class="head"><span>22K gold price</span><span id="trend"></span></div>
+    <div id="chart"><svg role="img" aria-label="22K gold price over the selected range"></svg><div id="tip"></div></div>
     <div class="stats" id="stats"></div>
+    <div class="seg" id="ranges" role="group" aria-label="Chart range">
+      <button data-range="7D">7D</button><button data-range="15D">15D</button><button data-range="30D">30D</button>
+      <button data-range="3M">3M</button><button data-range="6M">6M</button><button data-range="1Y">1Y</button><button data-range="All">All</button>
+    </div>
   </section>
 
   <div id="list"></div>
 
-  <section id="months"></section>
+  <details open>
+    <summary>Monthly movements</summary>
+    <div class="card" id="months"></div>
+  </details>
 
   <footer>India-level rate from Groww. Excludes GST and making charges. Jeweller and city prices differ.</footer>
 </main>
@@ -80,9 +97,12 @@
 <script>
 const $ = id => document.getElementById(id);
 let rows = [];
-// The chart and list show the latest DAYS saved days
+// The daily list shows the latest DAYS saved days
 const DAYS = 10;
 const firstShown = () => Math.max(0, rows.length - DAYS);
+// Chart ranges, as days before the latest saved date
+const RANGES = {'7D':7, '15D':15, '30D':30, '3M':90, '6M':180, '1Y':365, 'All':Infinity};
+let range = '3M';
 
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const day = (iso, o = {day:'numeric', month:'short', year:'numeric'}) =>
@@ -106,25 +126,32 @@ function render() {
   drawChart(); drawList(); drawMonths();
 }
 
+// Arrow and percentage from one rate to another, as [css class, text]
+function trendOf(from, to) {
+  const pct = Math.abs((to / from - 1) * 100).toFixed(2) + '%';
+  if (to === from) return ['flat', pct];
+  return to > from ? ['up', '▲ ' + pct] : ['down', '▼ ' + pct];
+}
+
 function drawChart() {
-  const data = rows.slice(firstShown());
+  const since = Date.parse(rows.at(-1).date) - RANGES[range] * 864e5;
+  const data = rows.filter(r => Date.parse(r.date) >= since);
   const svg = document.querySelector('svg'), tip = $('tip');
-  const W = $('chart').clientWidth, H = 180, L = 52, R = 4, T = 26, B = 20;
+  const W = $('chart').clientWidth, H = 180, L = 4, R = 4, T = 30, B = 6;
   const vals = data.map(r => r.price), lo = Math.min(...vals), hi = Math.max(...vals);
-  const pad = (hi - lo) * .08 || hi * .01;
+  const pad = (hi - lo) * .04 || hi * .01;
   const x = k => L + (data.length > 1 ? k / (data.length - 1) : .5) * (W - L - R);
   const y = v => T + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
-  const grid = [hi, (hi + lo) / 2, lo].map(v =>
-    `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="0" y="${y(v) + 4}">${inr(v)}</text>`).join('');
+  const [cls, pct] = trendOf(vals[0], vals.at(-1));
+  const color = `var(--${cls === 'flat' ? 'mute' : cls})`;
   const path = vals.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join('');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = grid +
-    `<path d="${path}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>` +
-    `<text x="${L}" y="${H - 4}">${day(data[0].date)}</text>` +
-    `<text x="${W}" y="${H - 4}" text-anchor="end">${day(data.at(-1).date)}</text>` +
+  svg.innerHTML =
+    `<path d="${path}L${x(data.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="${color}" opacity=".08"/>` +
+    `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>` +
     `<line id="cross" y1="${T - 8}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/>` +
-    `<circle id="dot" r="4.5" fill="var(--gold)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>` +
-    (data.length === 1 ? `<circle cx="${x(0)}" cy="${y(vals[0])}" r="4.5" fill="var(--gold)"/>` : '');
+    `<circle id="dot" r="4.5" fill="${color}" stroke="var(--card)" stroke-width="2" visibility="hidden"/>` +
+    (data.length === 1 ? `<circle cx="${x(0)}" cy="${y(vals[0])}" r="4.5" fill="${color}"/>` : '');
 
   const show = e => {
     const px = e.clientX - svg.getBoundingClientRect().left;
@@ -141,8 +168,10 @@ function drawChart() {
   svg.onpointerleave = e => { if (e.pointerType === 'mouse') { tip.style.display = 'none'; $('cross').setAttribute('visibility','hidden'); $('dot').setAttribute('visibility','hidden'); } };
   tip.style.display = 'none';
 
-  $('stats').innerHTML =
-    `<div><span class="mute">Low</span>${inr(lo)}</div><div><span class="mute">High</span>${inr(hi)}</div>`;
+  $('trend').className = cls;
+  $('trend').textContent = pct;
+  $('stats').innerHTML = `<span>Low ${inr(lo)}</span><span>High ${inr(hi)}</span>`;
+  document.querySelectorAll('#ranges button').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === range));
 }
 
 function drawList() {
@@ -155,18 +184,24 @@ function drawList() {
   $('list').innerHTML = html + '</ul></div>';
 }
 
-// Last saved rate of each month against that of the month before, for the latest 12 months
+// First and last rate, low and high of each of the latest 6 months, newest first
 function drawMonths() {
-  const ends = [...new Map(rows.map(r => [r.date.slice(0, 7), r])).values()];
-  const items = ends.map((r, k) => {
-    const prev = ends[k-1], [cls, txt] = prev ? move(r.price - prev.price) : ['flat', '—'];
-    const pct = prev && cls !== 'flat' ? `<br><small>${Math.abs((r.price / prev.price - 1) * 100).toFixed(2)}%</small>` : '';
-    // The latest month is unfinished unless its last saved day is the month's last day
-    const open = k === ends.length - 1 && new Date(Date.parse(r.date) + 864e5).getUTCDate() !== 1;
-    return `<li><span>${day(r.date, {month:'short', year:'numeric'})}${open ? ' <small class="mute">so far</small>' : ''}</span><b>${inr(r.price)}</b><span class="${cls}">${txt}${pct}</span></li>`;
-  });
-  $('months').innerHTML = '<h2>Monthly Movements</h2><div class="mute">Month-end rate and change from the month before</div>' +
-    `<ul>${items.slice(-12).reverse().join('')}</ul>`;
+  const months = new Map();
+  for (const r of rows) {
+    const key = r.date.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    months.get(key).push(r);
+  }
+  const short = iso => day(iso, {day:'numeric', month:'short'});
+  const body = [...months.values()].slice(-6).reverse().map(m => {
+    // On a tie, the latest date wins
+    const lo = m.reduce((a, r) => r.price <= a.price ? r : a), hi = m.reduce((a, r) => r.price >= a.price ? r : a);
+    const [cls, pct] = trendOf(m[0].price, m.at(-1).price);
+    return `<tbody><tr><td>${day(m[0].date, {month:'short', year:'numeric'})}</td><td>${inr(m[0].price)} → ${inr(m.at(-1).price)}</td><td class="${cls}">${pct}</td></tr>` +
+      `<tr><td class="range" colspan="3">Low ${inr(lo.price)} (${short(lo.date)}) · High ${inr(hi.price)} (${short(hi.date)})</td></tr></tbody>`;
+  }).join('');
+  $('months').innerHTML = '<table><thead><tr><th>Month</th><th>Start → End</th><th>Change</th></tr></thead>' + body +
+    '</table><div class="mute">22K · 1 g. The current month is partial.</div>';
 }
 
 // Say so when the rate on screen may not be a fresh one for today (IST)
@@ -191,6 +226,13 @@ async function load() {
     if (!rows.length) $('when').textContent = 'Could not load rates. Connect once, then it works offline.';
   }
 }
+
+$('ranges').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  range = b.dataset.range;
+  if (rows.length) drawChart();
+};
 
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width && rows.length) { width = innerWidth; drawChart(); } });
