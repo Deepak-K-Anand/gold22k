@@ -16,6 +16,7 @@ Daily 22K gold rate, installable on a phone, works offline.
     GET https://cmsapi.groww.in/api/v1/metal-rates/country/graph?metal=gold&purity=TWENTY_TWO&range=ALL
 
 - INR per gram, India-level, from Groww. It does not match IBJA's published 916 rate. No GST or making charges.
+- The app shows when rates were last fetched, from `site/data/status.json`. The script writes it; it is not committed.
 - The workflow runs hourly from 09:47 to 19:47 IST. GitHub may start scheduled runs late.
 - The API sends no CORS header to other origins, so the workflow fetches it server-side into `site/data/rates.json`.
 - Each run merges into the saved file, so history keeps growing.

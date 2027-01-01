@@ -29,6 +29,7 @@
   .mute{color:var(--mute);font-size:14px}
   .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--mute)}
   #warn{display:none;background:var(--gold);border-color:var(--gold);color:var(--bg);font-weight:600}
+  #refreshed{padding:10px 16px}
   #chart{position:relative;touch-action:pan-y;margin:12px 0 8px}
   svg{display:block;width:100%;height:180px}
   svg text{fill:var(--mute);font-size:11px}
@@ -71,6 +72,7 @@
     <span class="mute">₹ per 1 g</span>
   </header>
 
+  <div class="card mute" id="refreshed" role="status" hidden></div>
   <div class="card" id="warn" role="status"></div>
 
   <section class="card" aria-live="polite">
@@ -220,7 +222,22 @@ function showBanner() {
   $('warn').style.display = msg ? 'block' : 'none';
 }
 
+// When the update job last got rates from Groww. It writes no file if the fetch failed.
+async function showRefreshed() {
+  let msg;
+  try {
+    const res = await fetch('data/status.json', {cache: 'no-cache'});
+    msg = res.ok
+      ? 'Last refreshed ' + new Date((await res.json()).fetched).toLocaleString('en-IN',
+          {timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) + ' IST'
+      : 'The latest refresh failed. Rates shown may be old.';
+  } catch { return; }
+  $('refreshed').textContent = msg;
+  $('refreshed').hidden = false;
+}
+
 async function load() {
+  showRefreshed();
   try {
     const res = await fetch('data/rates.json', {cache: 'no-cache'});
     if (!res.ok) throw new Error(res.status);

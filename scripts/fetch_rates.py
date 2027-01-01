@@ -4,7 +4,7 @@ import json
 import sys
 import time
 import urllib.request
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 API = ("https://cmsapi.groww.in/api/v1/metal-rates/country/graph"
@@ -51,6 +51,9 @@ def main():
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload, separators=(",", ":")))
     tmp.replace(OUT)
+    # Time of this successful fetch. Deployed with the site but not committed.
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    OUT.with_name("status.json").write_text(json.dumps({"fetched": now}))
     last = payload["data"][-1]
     print(f"{len(history)} days saved, latest {last['date']} = {last['price']}/g")
 
