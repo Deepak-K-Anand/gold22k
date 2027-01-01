@@ -42,9 +42,9 @@
   #ranges button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
   label{display:flex;justify-content:space-between;align-items:center;gap:12px}
   label+label{margin-top:8px}
-  input[type=number]{width:9em}
   input[type=date],input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);
-                   border-radius:10px;padding:8px;min-height:40px}
+                   border-radius:10px;padding:8px;height:44px;
+                   width:min(10em,55%);min-width:0;flex-shrink:0}
   #picked{margin-top:10px} #picked:empty{display:none}
   #picked b{display:block;font-size:24px} #picked span{display:block}
   .month{position:sticky;top:0;background:var(--bg);padding:10px 4px 6px;font-weight:600;font-size:14px}
