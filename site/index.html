@@ -52,10 +52,15 @@
   summary{font-weight:600;font-size:15px;padding:8px 0;cursor:pointer}
   table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
   th{font-weight:400;color:var(--mute)}
-  th,td{text-align:right;padding:8px 0 0}
+  details{margin-top:24px} summary{margin-bottom:4px}
+  th,td{text-align:right;padding:0}
+  th{padding-bottom:12px}
   th:first-child,td:first-child{text-align:left}
-  tbody tr:first-child td{border-top:1px solid var(--line)}
-  td.range{text-align:left;white-space:normal;color:var(--mute);font-size:13px;padding:4px 0 8px}
+  tbody tr:first-child td{border-top:1px solid var(--line);padding-top:16px;font-size:15px}
+  tbody tr:first-child td:first-child{font-weight:600}
+  th+th,td+td{padding-left:10px}
+  td.range{white-space:normal;color:var(--mute);font-size:13px;padding:10px 0 16px}
+  .lohi{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
   footer{margin-top:20px;font-size:13px;color:var(--mute)}
 </style>
 </head>
@@ -198,7 +203,7 @@ function drawMonths() {
     const lo = m.reduce((a, r) => r.price <= a.price ? r : a), hi = m.reduce((a, r) => r.price >= a.price ? r : a);
     const [cls, pct] = trendOf(m[0].price, m.at(-1).price);
     return `<tbody><tr><td>${day(m[0].date, {month:'short', year:'numeric'})}</td><td>${inr(m[0].price)} → ${inr(m.at(-1).price)}</td><td class="${cls}">${pct}</td></tr>` +
-      `<tr><td class="range" colspan="3">Low ${inr(lo.price)} (${short(lo.date)}) · High ${inr(hi.price)} (${short(hi.date)})</td></tr></tbody>`;
+      `<tr><td class="range" colspan="3"><div class="lohi"><span>Low ${inr(lo.price)} (${short(lo.date)})</span><span>High ${inr(hi.price)} (${short(hi.date)})</span></div></td></tr></tbody>`;
   }).join('');
   $('months').innerHTML = '<table><thead><tr><th>Month</th><th>Start → End</th><th>Change</th></tr></thead>' + body +
     '</table><div class="mute">22K · 1 g. The current month is partial.</div>';
