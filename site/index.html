@@ -85,7 +85,7 @@
 
   <section class="card">
     <label>Compare with <input type="date" id="date" value="2026-12-29"></label>
-    <label>Rate per g (₹) <input type="number" id="rate" min="0" step="any" inputmode="decimal"></label>
+    <label>Today's rate/g <input type="number" id="rate" min="0" step="any" inputmode="decimal"></label>
     <label>Grams <input type="number" id="grams" value="50" min="0" step="any" inputmode="decimal"></label>
     <div id="picked" aria-live="polite"></div>
   </section>
@@ -121,7 +121,7 @@ const firstShown = () => Math.max(0, rows.length - DAYS);
 // Chart ranges, as days before the latest saved date
 const RANGES = {'7D':7, '15D':15, '30D':30, '3M':90, '6M':180, '1Y':365, 'All':Infinity};
 let range = '7D';
-// True once the rate per gram has been typed over, until another date is picked
+// True once today's rate per gram has been typed over
 let ownRate = false;
 
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
@@ -153,7 +153,7 @@ function trendOf(from, to) {
   return to > from ? ['up', '▲ ' + pct] : ['down', '▼ ' + pct];
 }
 
-// What the chosen weight cost on the chosen day against what it costs at the latest rate
+// What the chosen weight cost on the chosen day against what it costs at today's rate
 function drawPicked() {
   const input = $('date'), rate = $('rate'), out = $('picked'), first = rows[0], last = rows.at(-1);
   input.min = first.date;
@@ -163,21 +163,21 @@ function drawPicked() {
     out.textContent = input.value ? `No rate for that date. Pick one from ${day(first.date)} to ${day(last.date)}.` : '';
     return;
   }
-  if (!ownRate) rate.value = r.price;
-  const was = Number(rate.value), g = Number($('grams').value);
+  if (!ownRate) rate.value = last.price;
+  const now = Number(rate.value), g = Number($('grams').value);
   if (!(g > 0)) {
     out.textContent = 'Enter the number of grams.';
     return;
   }
-  if (!(was > 0)) {
-    out.textContent = 'Enter the rate per gram.';
+  if (!(now > 0)) {
+    out.textContent = "Enter today's rate per gram.";
     return;
   }
-  const [cls, txt] = move((last.price - was) * g), pct = Math.abs((last.price / was - 1) * 100).toFixed(2);
-  const when = was === r.price ? `on ${day(r.date)}` : `at your ${inr(was)}/g`;
+  const [cls, txt] = move((now - r.price) * g), pct = Math.abs((now / r.price - 1) * 100).toFixed(2);
+  const when = now === last.price ? `on ${day(last.date)}` : `at your ${inr(now)}/g`;
   out.innerHTML = `<b class="${cls}">${txt}${cls === 'flat' ? '' : ` (${pct}%)`}</b>` +
-    `<span class="mute">${g} g: ${inr(was * g)} ${when} → ${inr(last.price * g)} on ${day(last.date)}</span>` +
-    `<span class="mute">Per gram: ${inr(was)} → ${inr(last.price)}</span>`;
+    `<span class="mute">${g} g: ${inr(r.price * g)} on ${day(r.date)} → ${inr(now * g)} ${when}</span>` +
+    `<span class="mute">Per gram: ${inr(r.price)} → ${inr(now)}</span>`;
 }
 
 function drawChart() {
@@ -290,10 +290,9 @@ async function load() {
 }
 
 const redraw = () => { if (rows.length) drawPicked(); };
-$('date').oninput = () => { ownRate = false; redraw(); };
-$('grams').oninput = redraw;
+$('date').oninput = $('grams').oninput = redraw;
 $('rate').oninput = () => { ownRate = true; redraw(); };
-// Leaving the rate box empty brings back the chosen day's rate
+// Leaving the rate box empty brings back the latest rate
 $('rate').onchange = () => { if (!$('rate').value) { ownRate = false; redraw(); } };
 
 $('ranges').onclick = e => {
